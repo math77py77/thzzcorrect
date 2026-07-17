@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NickForge // Gerador de Nicknames Rocket League</title>
+
+<!-- Fontes: Orbitron para impacto (display/esportivo) + Rajdhani para leitura (UI/corpo) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  /* ============================================
+     TOKENS DE DESIGN
+     Paleta: grafite profundo + Team Blue + Team Orange + dourado (rank GC/SSL)
+     ============================================ */
+  :root{
+    --bg-void:#05070c;
+    --bg-graphite:#0b0f18;
+    --bg-panel:#11151f;
+    --line:rgba(255,255,255,0.08);
+
+    --blue:#1f7cff;
+    --blue-glow:#4fa3ff;
+    --orange:#ff6a1a;
+    --orange-glow:#ff9552;
+    --gold:#ffcf5c;
+    --gold-dim:#c9a544;
+    --purple:#9b6bff;
+    --green:#3ddc84;
+
+    --text-hi:#f4f6fb;
+    --text-mid:#aab2c4;
+    --text-low:#6b7385;
+
+    --font-display:'Orbitron', sans-serif;
+    --font-body:'Rajdhani', sans-serif;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html{ scroll-behavior:smooth; }
+
+  body{
+    background:var(--bg-void);
+    color:var(--text-hi);
+    font-family:var(--font-body);
+    font-weight:500;
+    overflow-x:hidden;
+    min-height:100vh;
+  }
+
+  ::selection{ background:var(--orange); color:#05070c; }
+
+  a{ color:inherit; text-decoration:none; }
+  button{ font-family:inherit; cursor:pointer; border:none; }
+
+  /* Foco visível para acessibilidade */
+  button:focus-visible, input:focus-visible{
+    outline:2px solid var(--gold);
+    outline-offset:2px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.01ms !important; transition-duration:0.01ms !important; }
+  }
+
+  /* ============================================
+     BACKGROUND: campo de energia + linhas de boost
+     (placeholder de estádio via imagem + overlay escuro
+     para garantir contraste e legibilidade do texto)
+     ============================================ */
+  .field-bg{
+    position:fixed;
+    inset:0;
+    z-index:-2;
+    background:
+      radial-gradient(ellipse 60% 50% at 50% -10%, rgba(31,124,255,0.20), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 100% 110%, rgba(255,106,26,0.16), transparent 60%),
+      url('https://images.unsplash.com/photo-1518709268805-4e9042af2176?q=80&w=2000&auto=format&fit=crop') center/cover no-repeat;
+    /* ^ Substitua a URL acima por uma imagem oficial de estádio Rocket League
+         (carros + rastros de boost em alta velocidade) quando disponível */
+  }
+  .field-bg::before{
+    /* Overlay escuro + leve blur para legibilidade total do texto */
+    content:"";
+    position:absolute; inset:0;
+    background:linear-gradient(180deg, rgba(5,7,12,0.94) 0%, rgba(5,7,12,0.88) 35%, rgba(5,7,12,0.97) 100%);
+    backdrop-filter:blur(2px);
+  }
+
+  .arena-lines{
+    position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:0.35;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 30%, black, transparent 75%);
+  }
+
+  /* ============================================
+     HEADER
+     ============================================ */
+  header{
+    position:sticky; top:0; z-index:50;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 5vw;
+    background:rgba(5,7,12,0.7);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+
+  .logo{
+    display:flex; align-items:center; gap:10px;
+    font-family:var(--font-display);
+    font-weight:800;
+    font-size:clamp(16px, 2vw, 20px);
+    letter-spacing:1px;
+  }
+  .logo-icon{
+    width:34px; height:34px;
+    display:grid; place-items:center;
+    background:linear-gradient(135deg, var(--blue), var(--orange));
+    border-radius:8px;
+    font-family:var(--font-display);
+    font-size:16px;
+    box-shadow:0 0 20px rgba(31,124,255,0.4), 0 0 20px rgba(255,106,26,0.25);
+    transform:rotate(-6deg);
+  }
+  .logo span{ color:var(--orange); }
+
+  .server-status{
+    display:flex; align-items:center; gap:9px;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0.6px;
+    color:var(--text-mid);
+    text-transform:uppercase;
+    border:1px solid var(--line);
+    padding:7px 14px;
+    border-radius:100px;
+    background:rgba(255,255,255,0.02);
+  }
+  .led{
+    width:8px; height:8px; border-radius:50%;
+    background:var(--green);
+    box-shadow:0 0 8px var(--green), 0 0 14px var(--green);
+    animation:pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{ opacity:1; transform:scale(1); }
+    50%{ opacity:0.45; transform:scale(0.8); }
+  }
+
+  /* ============================================
+     HERO
+     ============================================ */
+  .hero{
+    min-height:88vh;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    padding:80px 5vw 60px;
+    position:relative;
+  }
+
+  .eyebrow{
+    font-family:var(--font-body);
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:4px;
+    text-transform:uppercase;
+    color:var(--blue-glow);
+    margin-bottom:18px;
+    opacity:0;
+    animation:riseIn 0.7s ease forwards;
+  }
+  .eyebrow::before{ content:"// "; color:var(--orange); }
+
+  h1.headline{
+    font-family:var(--font-display);
+    font-weight:900;
+    font-size:clamp(2.1rem, 6.5vw, 5rem);
+    line-height:1.05;
+    letter-spacing:0.5px;
+    max-width:16ch;
+    text-transform:uppercase;
+    background:linear-gradient(100deg, var(--blue-glow) 0%, #ffffff 35%, #ffffff 60%, var(--orange-glow) 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    filter:drop-shadow(0 0 32px rgba(31,124,255,0.25));
+    opacity:0;
+    animation:riseIn 0.8s ease 0.1s forwards;
+  }
+  h1.headline em{
+    font-style:normal;
+    color:var(--gold);
+    -webkit-text-fill-color:var(--gold);
+    text-shadow:0 0 24px rgba(255,207,92,0.55);
+  }
+
+  .subheadline{
+    margin-top:20px;
+    font-size:clamp(1rem, 1.6vw, 1.25rem);
+    color:var(--text-mid);
+    max-width:52ch;
+    font-weight:500;
+    line-height:1.5;
+    opacity:0;
+    animation:riseIn 0.8s ease 0.2s forwards;
+  }
+  .subheadline strong{ color:var(--text-hi); font-weight:700; }
+
+  @keyframes riseIn{
+    from{ opacity:0; transform:translateY(18px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  /* ---- Input + CTA ---- */
+  .generator-box{
+    margin-top:46px;
+    width:100%;
+    max-width:560px;
+    opacity:0;
+    animation:riseIn 0.8s ease 0.32s forwards;
+  }
+
+  .input-row{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+
+  .input-wrap{
+    flex:1 1 260px;
+    position:relative;
+  }
+
+  #nickInput{
+    width:100%;
+    padding:18px 20px;
+    font-family:var(--font-body);
+    font-size:1.05rem;
+    font-weight:600;
+    color:var(--text-hi);
+    background:rgba(255,255,255,0.03);
+    border:2px solid var(--line);
+    border-radius:12px;
+    transition:border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  }
+  #nickInput::placeholder{ color:var(--text-low); font-weight:500; }
+  #nickInput:focus{
+    border-color:var(--blue);
+    background:rgba(31,124,255,0.06);
+    box-shadow:0 0 0 4px rgba(31,124,255,0.14);
+  }
+  #nickInput.input-error{
+    border-color:#ff4d4d;
+    animation:shake 0.4s ease;
+    box-shadow:0 0 0 4px rgba(255,77,77,0.14);
+  }
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-6px); }
+    40%{ transform:translateX(6px); }
+    60%{ transform:translateX(-4px); }
+    80%{ transform:translateX(4px); }
+  }
+
+  .error-msg{
+    text-align:left;
+    font-size:0.85rem;
+    font-weight:600;
+    color:#ff6b6b;
+    margin-top:8px;
+    height:0;
+    overflow:hidden;
+    opacity:0;
+    transition:all 0.25s ease;
+  }
+  .error-msg.visible{ height:18px; opacity:1; }
+
+  /* Botão CTA principal com efeito de "rastro de boost" no hover */
+  .btn-generate{
+    position:relative;
+    overflow:hidden;
+    flex:0 0 auto;
+    padding:18px 34px;
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:0.95rem;
+    letter-spacing:1.2px;
+    text-transform:uppercase;
+    color:#05070c;
+    background:linear-gradient(100deg, var(--blue) 0%, var(--blue) 45%, var(--orange) 55%, var(--orange) 100%);
+    background-size:220% 100%;
+    background-position:0% 0%;
+    border-radius:12px;
+    transition:background-position 0.5s ease, transform 0.15s ease, box-shadow 0.3s ease;
+    box-shadow:0 6px 24px rgba(31,124,255,0.25);
+    white-space:nowrap;
+  }
+  .btn-generate:hover{
+    background-position:100% 0%;
+    box-shadow:0 8px 30px rgba(255,106,26,0.35), 0 0 40px rgba(31,124,255,0.2);
+    transform:translateY(-2px);
+  }
+  .btn-generate:active{ transform:translateY(0) scale(0.98); }
+
+  .btn-generate::after{
+    /* rastro de boost */
+    content:"";
+    position:absolute;
+    top:0; left:-40%;
+    width:35%; height:100%;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+    transform:skewX(-20deg);
+    transition:left 0.6s ease;
+  }
+  .btn-generate:hover::after{ left:130%; }
+
+  .hint-row{
+    margin-top:14px;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  .hint-chip{
+    font-size:0.78rem;
+    font-weight:600;
+    color:var(--text-low);
+    border:1px solid var(--line);
+    padding:5px 11px;
+    border-radius:100px;
+    letter-spacing:0.3px;
+  }
+
+  /* ============================================
+     RESULTADOS
+     ============================================ */
+  .results-section{
+    max-width:1180px;
+    margin:0 auto;
+    padding:0 5vw 100px;
+    display:none; /* revelado via JS */
+  }
+  .results-section.visible{ display:block; }
+
+  .results-header{
+    text-align:center;
+    margin-bottom:44px;
+    opacity:0;
+    transform:translateY(14px);
+  }
+  .results-header.animate-in{
+    animation:riseIn 0.6s ease forwards;
+  }
+  .results-header .tag{
+    font-family:var(--font-body);
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    color:var(--orange-glow);
+  }
+  .results-header h2{
+    font-family:var(--font-display);
+    font-weight:800;
+    font-size:clamp(1.5rem, 3vw, 2.2rem);
+    margin-top:10px;
+    text-transform:uppercase;
+  }
+  .results-header h2 span{ color:var(--blue-glow); }
+
+  .cards-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(250px, 1fr));
+    gap:22px;
+  }
+
+  .card{
+    position:relative;
+    background:rgba(255,255,255,0.035);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:26px 22px 22px;
+    backdrop-filter:blur(10px);
+    overflow:hidden;
+    opacity:0;
+    transform:translateY(24px);
+    transition:transform 0.3s ease, border-color 0.3s ease;
+  }
+  .card.animate-in{ animation:cardIn 0.55s ease forwards; }
+  .card:nth-child(1){ animation-delay:0.05s; }
+  .card:nth-child(2){ animation-delay:0.15s; }
+  .card:nth-child(3){ animation-delay:0.25s; }
+  .card:nth-child(4){ animation-delay:0.35s; }
+
+  @keyframes cardIn{
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  .card:hover{ border-color:var(--card-accent, var(--blue)); }
+
+  .card::before{
+    /* barra de rank no topo, cor muda por categoria */
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:3px;
+    background:var(--card-accent, var(--blue));
+    box-shadow:0 0 16px var(--card-accent, var(--blue));
+  }
+
+  .card[data-cat="clean"]{ --card-accent:var(--blue-glow); }
+  .card[data-cat="striker"]{ --card-accent:var(--orange-glow); }
+  .card[data-cat="support"]{ --card-accent:var(--gold); }
+  .card[data-cat="na"]{ --card-accent:var(--purple); }
+
+  .card-label{
+    display:flex; align-items:center; gap:8px;
+    font-family:var(--font-body);
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:1.6px;
+    text-transform:uppercase;
+    color:var(--card-accent, var(--text-mid));
+    margin-bottom:6px;
+  }
+  .card-sub{
+    font-size:12.5px;
+    color:var(--text-low);
+    margin-bottom:18px;
+    font-weight:500;
+  }
+
+  .nick-list{ display:flex; flex-direction:column; gap:10px; }
+
+  .nick-item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid transparent;
+    border-radius:10px;
+    padding:11px 12px 11px 14px;
+    transition:background 0.2s ease, border-color 0.2s ease;
+  }
+  .nick-item:hover{
+    background:rgba(255,255,255,0.07);
+    border-color:var(--line);
+  }
+
+  .nick-text{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:0.92rem;
+    letter-spacing:0.3px;
+    color:var(--text-hi);
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+
+  .copy-btn{
+    flex:0 0 auto;
+    display:flex; align-items:center; gap:6px;
+    padding:7px 12px;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    color:var(--text-mid);
+    background:rgba(255,255,255,0.05);
+    border:1px solid var(--line);
+    border-radius:8px;
+    transition:all 0.2s ease;
+  }
+  .copy-btn:hover{
+    color:#05070c;
+    background:var(--card-accent, var(--blue));
+    border-color:var(--card-accent, var(--blue));
+  }
+  .copy-btn.copied{
+    color:#05070c;
+    background:var(--green);
+    border-color:var(--green);
+  }
+
+  /* ============================================
+     FOOTER
+     ============================================ */
+  footer{
+    text-align:center;
+    padding:30px 5vw 46px;
+    color:var(--text-low);
+    font-size:12.5px;
+    border-top:1px solid var(--line);
+    letter-spacing:0.4px;
+  }
+  footer b{ color:var(--text-mid); }
+
+  @media (max-width:560px){
+    .input-row{ flex-direction:column; }
+    .btn-generate{ width:100%; }
+    header{ padding:14px 5vw; }
+    .server-status span.status-text{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="field-bg"></div>
+<div class="arena-lines"></div>
+
+<!-- ============================================
+     HEADER
+     ============================================ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    NICK<span>FORGE</span>
+  </div>
+  <div class="server-status">
+    <div class="led"></div>
+    <span class="status-text">Servidores: Online</span>
+  </div>
+</header>
+
+<!-- ============================================
+     HERO
+     ============================================ -->
+<section class="hero">
+  <div class="eyebrow">Gerador Competitivo de Rocket League</div>
+  <h1 class="headline">Forge o seu nick de <em>Supersonic Legend</em></h1>
+  <p class="subheadline">
+    Digite seu apelido atual e receba <strong>4 estilos de nickname</strong> prontos para
+    ranked, torneios e o seu próximo clipe de <strong>Flip Reset</strong>.
+  </p>
+
+  <div class="generator-box">
+    <div class="input-row">
+      <div class="input-wrap">
+        <input type="text" id="nickInput" placeholder="Digite seu nome ou apelido (ex: Pedro)" maxlength="20" autocomplete="off">
+        <div class="error-msg" id="errorMsg">Digite um nome antes de gerar, jogador.</div>
+      </div>
+      <button class="btn-generate" id="generateBtn">Gerar Nicknames</button>
+    </div>
+    <div class="hint-row">
+      <span class="hint-chip">Rot8</span>
+      <span class="hint-chip">FlipReset</span>
+      <span class="hint-chip">Whiff</span>
+      <span class="hint-chip">Clutch</span>
+      <span class="hint-chip">Aerial</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================
+     RESULTADOS
+     ============================================ -->
+<section class="results-section" id="resultsSection">
+  <div class="results-header" id="resultsHeader">
+    <div class="tag">Ranqueado &amp; Aprovado</div>
+    <h2>Seus nicks de <span>Grand Champion</span> estão prontos</h2>
+  </div>
+
+  <div class="cards-grid" id="cardsGrid">
+    <!-- Cards gerados dinamicamente via JavaScript -->
+  </div>
+</section>
+
+<footer>
+  <b>NickForge</b> — não afiliado à Psyonix ou Epic Games. Feito por fãs, para o cenário competitivo de Rocket League.
+</footer>
+
+<script>
+/* ============================================
+   DADOS: termos técnicos e formatações de RL
+   ============================================ */
+
+// Termos técnicos usados no cenário competitivo de Rocket League
+const TERMOS_TECNICOS = [
+  "FlipReset", "Aerial", "Whiff", "Boost", "Clutch",
+  "Rot8", "Kuxir", "Pinch", "Redirect", "Musty",
+  "AirDribble", "Ceiling", "Demo", "Backboard", "Flick"
+];
+
+// Prefixos/sufixos de clã, comuns em times competitivos
+const TAGS_CLA = ["NRG", "G2", "TL", "FLX", "SSG", "VIT", "KZ", "OG"];
+
+// Sufixos numéricos estilo "handle" competitivo (rank/região/sequência)
+const SUFIXOS_NUM = ["73", "22", "07", "99", "1v1", "3s", "GC"];
+
+/**
+ * Remove acentos e caracteres especiais, mantendo apenas letras/números.
+ * Isso garante nicks "limpos" mesmo se o usuário digitar nomes com acentuação.
+ */
+function limparNome(nome){
+  return nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // remove diacríticos
+    .replace(/[^a-zA-Z0-9]/g, "")     // remove tudo que não for letra/número
+    .trim();
+}
+
+function capitalize(str){
+  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+}
+
+function sortear(lista){
+  return lista[Math.floor(Math.random() * lista.length)];
+}
+
+/**
+ * Gera as 4 categorias de nicknames a partir do nome base do usuário.
+ * Cada categoria tem uma "personalidade" própria dentro do cenário de RL.
+ */
+function gerarNicknames(nomeOriginal){
+  const limpo = limparNome(nomeOriginal);
+  const base = limpo.length > 0 ? limpo : "Player";
+  const baseCap = capitalize(base);
+  const baseLower = base.toLowerCase();
+  const abrev = baseLower.slice(0, 3); // ex: "pedro" -> "pdr" (aprox. estilo pro player)
+  const termo1 = sortear(TERMOS_TECNICOS);
+  const termo2 = sortear(TERMOS_TECNICOS.filter(t => t !== termo1));
+  const tag = sortear(TAGS_CLA);
+  const num = sortear(SUFIXOS_NUM);
+
+  return {
+    // 1. Estilo Clean / Pro — minimalista, como handles de pro players
+    clean: [
+      `${abrev}.exe`,
+      `${abrev}_`,
+      `${baseLower}.`,
+      `${abrev}${num}`
+    ],
+    // 2. Agressivo / Striker — foco em ataque, termos de finalização
+    striker: [
+      `${termo1.toUpperCase()}_${baseCap.toUpperCase()}`,
+      `${baseCap}${termo1}`,
+      `Clutch${baseCap}`,
+      `${baseCap}_${termo2}`
+    ],
+    // 3. Estrategista / Suporte — rotação, posicionamento, controle de jogo
+    support: [
+      `${baseCap}_Rot8`,
+      `${baseCap}.Rotator`,
+      `Anchor${baseCap}`,
+      `${baseCap}_IQ`
+    ],
+    // 4. Gringo / NA Style — tags de clã + números, estética norte-americana
+    na: [
+      `${tag} ${baseCap}`,
+      `${baseLower} ${num}`,
+      `x${baseCap}x`,
+      `${baseCap}${sortear(TAGS_CLA)}`
+    ]
+  };
+}
+
+/* ============================================
+   DADOS DAS CATEGORIAS (metadados de exibição)
+   ============================================ */
+const CATEGORIAS = [
+  { key:"clean",   label:"Estilo Clean / Pro",       sub:"Minimalista, como um handle de pro player",   data:"clean"   },
+  { key:"striker", label:"Agressivo / Striker",       sub:"Feito pra quem só pensa em gol",              data:"striker" },
+  { key:"support", label:"Estrategista / Suporte",    sub:"Rotação, controle e leitura de jogo",         data:"support" },
+  { key:"na",      label:"Gringo / NA Style",         sub:"Tag de clã + números, vibe norte-americana",  data:"na"      },
+];
+
+/* ============================================
+   RENDERIZAÇÃO DOS CARDS
+   ============================================ */
+function renderizarResultados(nicks){
+  const grid = document.getElementById("cardsGrid");
+  grid.innerHTML = "";
+
+  CATEGORIAS.forEach(cat => {
+    const lista = nicks[cat.key];
+
+    const card = document.createElement("div");
+    card.className = "card";
+    card.setAttribute("data-cat", cat.data);
+
+    const nickItemsHtml = lista.map(nick => `
+      <div class="nick-item">
+        <span class="nick-text">${nick}</span>
+        <button class="copy-btn" data-nick="${nick}">Copiar</button>
+      </div>
+    `).join("");
+
+    card.innerHTML = `
+      <div class="card-label">${cat.label}</div>
+      <div class="card-sub">${cat.sub}</div>
+      <div class="nick-list">${nickItemsHtml}</div>
+    `;
+
+    grid.appendChild(card);
+  });
+
+  // Reatribui os listeners de cópia para os botões recém-criados
+  document.querySelectorAll(".copy-btn").forEach(btn => {
+    btn.addEventListener("click", () => copiarNick(btn));
+  });
+
+  // Dispara as animações de entrada (reset + reflow para reiniciar animação)
+  const header = document.getElementById("resultsHeader");
+  header.classList.remove("animate-in");
+  void header.offsetWidth; // força reflow
+  header.classList.add("animate-in");
+
+  document.querySelectorAll(".card").forEach(card => {
+    card.classList.remove("animate-in");
+    void card.offsetWidth;
+    card.classList.add("animate-in");
+  });
+}
+
+/**
+ * Copia o nick para a área de transferência e dá feedback visual temporário.
+ */
+function copiarNick(btn){
+  const nick = btn.getAttribute("data-nick");
+
+  navigator.clipboard.writeText(nick).then(() => {
+    const textoOriginal = btn.textContent;
+    btn.textContent = "Copiado!";
+    btn.classList.add("copied");
+
+    setTimeout(() => {
+      btn.textContent = textoOriginal;
+      btn.classList.remove("copied");
+    }, 1500);
+  }).catch(() => {
+    // Fallback caso a Clipboard API não esteja disponível
+    const textarea = document.createElement("textarea");
+    textarea.value = nick;
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand("copy");
+    document.body.removeChild(textarea);
+
+    btn.textContent = "Copiado!";
+    btn.classList.add("copied");
+    setTimeout(() => {
+      btn.textContent = "Copiar";
+      btn.classList.remove("copied");
+    }, 1500);
+  });
+}
+
+/* ============================================
+   VALIDAÇÃO DE INPUT + FLUXO PRINCIPAL
+   ============================================ */
+const input = document.getElementById("nickInput");
+const errorMsg = document.getElementById("errorMsg");
+const generateBtn = document.getElementById("generateBtn");
+const resultsSection = document.getElementById("resultsSection");
+
+function mostrarErro(){
+  input.classList.add("input-error");
+  errorMsg.classList.add("visible");
+
+  // Remove o estado de erro assim que o usuário começar a digitar novamente
+  input.focus();
+}
+
+function limparErro(){
+  input.classList.remove("input-error");
+  errorMsg.classList.remove("visible");
+}
+
+input.addEventListener("input", limparErro);
+
+// Permite gerar pressionando Enter dentro do input
+input.addEventListener("keydown", (e) => {
+  if(e.key === "Enter"){
+    e.preventDefault();
+    generateBtn.click();
+  }
+});
+
+generateBtn.addEventListener("click", () => {
+  const valor = input.value.trim();
+
+  if(valor.length === 0){
+    mostrarErro();
+    return;
+  }
+
+  limparErro();
+
+  const nicks = gerarNicknames(valor);
+  renderizarResultados(nicks);
+
+  resultsSection.classList.add("visible");
+
+  // Rola suavemente até os resultados
+  setTimeout(() => {
+    resultsSection.scrollIntoView({ behavior:"smooth", block:"start" });
+  }, 100);
+});
+</script>
+
+</body>
+</html>
